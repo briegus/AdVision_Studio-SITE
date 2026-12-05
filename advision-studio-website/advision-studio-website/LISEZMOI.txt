@@ -1,0 +1,7 @@
+Site AdVision Studio (React 19, Vite, Tailwind 4) — VERSION FINALE, à déployer sur Netlify.
+  Build : npm run build   (VITE_API_URL = adresse publique du bot sur Render, en https:// et sans « / » final ; elle sert aussi de destination aux rapports CSP, voir scripts/headers.mjs)
+  Tests : npm test        Types : npx tsc --noEmit -p .
+Liquid Glass : bibliothèque @dpawlikowski/liquid-glass 0.3.0 (version exacte). CSS dans src/styles/glass-tokens.css (couche « lg », jetons noir / blanc / argent), exécuteur src/lib/glassRuntime.ts.
+  Diagnostic dans l'adresse : ?glass=refract (force la réfraction), ?glass=solid (surfaces opaques), ?live=off (coupe le filtre animé du héros).
+Accueil : fond = vidéo Mux plein cadre + dégradés noirs de 200 px (Home.tsx), puis le pied de page habituel. Autres pages : fond noir uni. Si l'administration affiche « Le site n'arrive pas à joindre le serveur », la page #/diagnostic indique la cause (VITE_API_URL, ALLOWED_ORIGINS, bot arrêté).
+Guide complet et rapport : GUIDE_ET_RAPPORT_FINAL.md (livré avec les archives).
