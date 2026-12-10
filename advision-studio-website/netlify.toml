@@ -1,0 +1,20 @@
+# Netlify — site AdVision Studio (Vite + React, routage par #)
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # VITE_API_URL est PUBLIQUE par nature (elle finit dans le JavaScript du site). Sans cette ligne, le scanner de
+  # secrets de Netlify la détecte dans le build et FAIT ÉCHOUER le déploiement.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_API_URL"
+  # ADVISION_BOT_API_KEY / ADVISION_BOT_API_URL : à définir dans Netlify (Site configuration → Environment variables), portée « Functions », JAMAIS dans le dépôt.
+
+# Filet de sécurité : toute adresse tombe sur le site (aucun 404, même si on ouvre un lien profond)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
