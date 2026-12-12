@@ -1,0 +1,56 @@
+/* Widget AdVision Orion 1.0 — noir, blanc, argenté, Liquid Glass. Préfixe .ow- : aucune règle du site n'est modifiée. */
+.ow-root { --ow-ease: cubic-bezier(0.16, 1, 0.3, 1); position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 50; font-family: "Barlow", system-ui, sans-serif; color: #f5f5f7; -webkit-font-smoothing: antialiased; }
+.ow-bubble { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 999px; cursor: pointer; color: #fff; border: 1px solid rgb(255 255 255 / 0.18); background: linear-gradient(160deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05)), rgb(12 12 14 / 0.72); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); box-shadow: 0 10px 30px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.22); transition: transform 0.35s var(--ow-ease), box-shadow 0.35s, opacity 0.3s; }
+.ow-bubble svg { width: 26px; height: 13px; }
+.ow-bubble:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 14px 36px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+.ow-bubble:focus-visible, .ow-ib:focus-visible, .ow-send:focus-visible, .ow-chip:focus-visible, .ow-btn:focus-visible, .ow-input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ow-root[data-open="1"] .ow-bubble { opacity: 0; pointer-events: none; transform: scale(0.8); }
+.ow-host { position: absolute; right: 0; bottom: 0; }
+.ow-panel { position: absolute; right: 0; bottom: 0; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 32px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; border: 1px solid rgb(255 255 255 / 0.14); background: linear-gradient(170deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 40%), rgb(10 10 12 / 0.82); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); box-shadow: 0 24px 70px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.2); transform-origin: 100% 100%; outline: none;
+  opacity: 0; visibility: hidden; transform: translateY(14px) scale(0.92); transition: opacity 0.28s var(--ow-ease), transform 0.4s var(--ow-ease), visibility 0s linear 0.4s; }
+.ow-panel[data-state="open"] { opacity: 1; visibility: visible; transform: none; transition: opacity 0.28s var(--ow-ease), transform 0.4s var(--ow-ease), visibility 0s; }
+.ow-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 16px; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
+.ow-mark { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 12px; background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.14); }
+.ow-mark svg { width: 20px; height: 10px; }
+.ow-tt { flex: 1; min-width: 0; }
+.ow-title { font-family: "Instrument Serif", Georgia, serif; font-size: 20px; line-height: 1.1; letter-spacing: 0.01em; }
+.ow-sub { font-size: 12px; color: rgb(255 255 255 / 0.55); margin-top: 2px; }
+.ow-ib { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; border: 0; background: transparent; color: rgb(255 255 255 / 0.7); cursor: pointer; transition: background 0.2s, color 0.2s; }
+.ow-ib:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+.ow-ib svg { width: 17px; height: 17px; }
+.ow-status { margin: 0; padding: 8px 16px; font-size: 12px; color: rgb(255 255 255 / 0.6); background: rgb(255 255 255 / 0.04); border-bottom: 1px solid rgb(255 255 255 / 0.06); }
+.ow-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; overscroll-behavior: contain; }
+.ow-msg { max-width: 86%; padding: 10px 13px; border-radius: 18px; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; animation: ow-in 0.3s var(--ow-ease); }
+.ow-assistant { align-self: flex-start; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.09); border-bottom-left-radius: 6px; }
+.ow-user { align-self: flex-end; background: #f5f5f7; color: #0a0a0c; border-bottom-right-radius: 6px; }
+.ow-assistant a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.ow-typing { color: rgb(255 255 255 / 0.55); animation: ow-pulse 1.2s ease-in-out infinite; }
+.ow-err { border-color: rgb(255 255 255 / 0.28); }
+.ow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ow-btn { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 13px; color: #fff; text-decoration: none !important; cursor: pointer; background: transparent; border: 1px solid rgb(255 255 255 / 0.28); transition: background 0.2s, color 0.2s; }
+.ow-btn:hover { background: rgb(255 255 255 / 0.12); }
+.ow-btn--solid { background: #f5f5f7; color: #0a0a0c; border-color: #f5f5f7; }
+.ow-btn--solid:hover { background: #fff; }
+.ow-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
+.ow-chips[hidden] { display: none; }
+.ow-chip { padding: 7px 13px; border-radius: 999px; font: inherit; font-size: 13px; color: rgb(255 255 255 / 0.85); cursor: pointer; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.16); transition: background 0.2s, border-color 0.2s; }
+.ow-chip:hover { background: rgb(255 255 255 / 0.13); border-color: rgb(255 255 255 / 0.3); }
+.ow-form { display: flex; align-items: flex-end; gap: 8px; margin: 0 12px; padding: 6px 6px 6px 14px; border-radius: 22px; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.14); }
+.ow-input { flex: 1; resize: none; min-height: 24px; max-height: 110px; padding: 7px 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px; line-height: 1.35; outline: none; }
+.ow-input::placeholder { color: rgb(255 255 255 / 0.4); }
+.ow-input:focus-visible { outline: none; }
+.ow-form:focus-within { border-color: rgb(255 255 255 / 0.4); }
+.ow-send { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 999px; border: 0; cursor: pointer; background: #f5f5f7; color: #0a0a0c; transition: opacity 0.2s, transform 0.2s; }
+.ow-send:hover:not(:disabled) { transform: scale(1.06); }
+.ow-send:disabled { opacity: 0.35; cursor: default; }
+.ow-send svg { width: 18px; height: 18px; }
+.ow-note { margin: 0; padding: 8px 16px 12px; font-size: 11.5px; line-height: 1.35; color: rgb(255 255 255 / 0.45); }
+.ow-left { color: rgb(255 255 255 / 0.65); }
+@keyframes ow-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ow-pulse { 50% { opacity: 0.45; } }
+@media (max-width: 640px) {
+  .ow-root { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ow-panel { position: fixed; right: 8px; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; height: min(80dvh, 640px); border-radius: 24px; }
+  html[data-storage-notice] .ow-root[data-open="0"] { bottom: calc(var(--storage-notice-h, 150px) + 28px); } /* au-dessus du bandeau d'information tant qu'il est affiché */
+}
+@media (prefers-reduced-motion: reduce) { .ow-bubble, .ow-panel, .ow-panel[data-state="open"], .ow-msg { transition: none !important; animation: none !important; } .ow-typing { animation: none; } }
