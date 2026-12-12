@@ -1,7 +1,0 @@
-Bot AdVision Studio (VERSION FINALE) — 100 fichiers, à déposer EN UNE FOIS dans le dépôt (limite GitHub de 100 fichiers par envoi). Les tests ne sont pas dans cette archive (ne rien déposer d'autre).
-
-AVANT de déployer (voir GUIDE_ET_RAPPORT_FINAL.md, livré avec les archives) :
-  1. Le build n'applique plus le schéma à Neon. Au démarrage, le bot VÉRIFIE que la base est à jour et refuse de démarrer sinon (Render garde alors l'ancienne version en ligne).
-     Mise à jour du schéma = opération manuelle : npm run db:diff (aperçu, lecture seule) puis npm run db:apply (après instantané Neon).
-  2. Anciennes prestations (publicité IA, logo) : npm run archive:legacy (simulation) puis npm run archive:legacy -- --apply. Archivage uniquement, jamais de suppression.
-  3. Neon : les tâches périodiques ne réveillent plus la base au repos (voir src/studio/jobClock.ts).
