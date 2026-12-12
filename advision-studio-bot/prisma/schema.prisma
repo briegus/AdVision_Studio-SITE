@@ -1,0 +1,875 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Neon (PostgreSQL). DATABASE_URL = URL Neon (pooled ou non).
+// DIRECT_URL = URL Neon « Direct connection » (sans -pooler), utilisée UNIQUEMENT par la CLI Prisma
+// (db push). Si absente, scripts/db-push.mjs la remplace automatiquement par DATABASE_URL.
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── CONFIG SERVEUR ───────────────────────────────────────────
+model Config {
+  id     String @id @default("main")
+  guildId String @unique
+
+  // Flag interne : passe à true après le tout premier auto-setup complet.
+  // Empêche le bot de réappliquer welcomeEnabled/leaveEnabled/etc à chaque
+  // redémarrage si un staff les a désactivés manuellement ensuite.
+  autoSetupDone Boolean @default(false)
+
+  // Général
+  prefix   String @default("!")
+  language String @default("fr")
+
+  // Rôles admin/mod (JSON string[])
+  adminRoles String @default("[]")
+  modRoles   String @default("[]")
+
+  // Logs
+  logChannel        String?
+  modLogChannel     String?
+  messageLogChannel String?
+  memberLogChannel  String?
+
+  // Bienvenue
+  welcomeEnabled Boolean @default(false)
+  welcomeChannel String?
+  welcomeMessage String  @default("Bienvenue {user} sur **{server}** ! Tu es le membre n°{count} 🌿")
+  welcomeColor   String  @default("#7C5CBF")
+  welcomeImage   String? // URL image bannière welcome (optionnel)
+  welcomeRoles   String  @default("[]")
+
+  // Départ
+  leaveEnabled Boolean @default(false)
+  leaveChannel String?
+  leaveMessage String  @default("**{username}** a quitté le serveur. 👋")
+  leaveColor   String  @default("#E74C3C")
+  leaveImage   String? // URL image bannière leave (optionnel)
+
+  // Automod
+  automodEnabled Boolean @default(false)
+  antiSpam       Boolean @default(false)
+  spamThreshold  Int     @default(5)
+  spamWindow     Int     @default(5)
+  antiLinks      Boolean @default(false)
+  antiCaps       Boolean @default(false)
+  capsThreshold  Int     @default(70)
+  antiMentions   Boolean @default(false)
+  maxMentions    Int     @default(5)
+  antiRaid       Boolean @default(false)
+  raidThreshold  Int     @default(10)
+  raidWindow     Int     @default(10)
+  automodExempt  String  @default("[]")
+
+  // Starboard
+  starboardEnabled   Boolean @default(false)
+  starboardChannel   String?
+  starboardEmoji     String  @default("⭐")
+  starboardThreshold Int     @default(3)
+
+  // Avis clients — salon public + panel de stats épinglé
+  avisChannel        String?
+  avisPanelMessageId String?
+
+  // Panels staff — mêmes principes (détection + repost idempotent à chaque démarrage)
+  servicePanelChannel   String?
+  servicePanelMessageId String?
+  absencePanelChannel   String?
+  absencePanelMessageId String?
+
+  // Compteur
+  countingChannel String?
+  countingCurrent Int    @default(0)
+  countingRecord  Int    @default(0)
+
+  // Suggestions
+  suggestionChannel String?
+
+  // Tickets (config globale)
+  ticketCategory     String? // Catégorie Discord pour les salons tickets
+  ticketLogChannel   String? // Salon logs/transcripts des tickets
+  ticketSupportRoles String  @default("[]") // Rôles staff tickets
+  ticketCounter      Int     @default(0)   // Compteur global tickets
+
+  // Statuts rotatifs affichés sous le nom du bot (JSON string[]). Vide/absent = liste par défaut codée en dur.
+  presenceMessages String @default("[]")
+
+  // Webhook Discord pour être alerté en cas de crash — configurable depuis le site (/admin/bot)
+  alertWebhookUrl String?
+
+  updatedAt DateTime @updatedAt
+}
+
+// ─── MEMBRES ────────────────────────────────────────────────
+// ─── MODÉRATION ───────────────────────────────────────────
+model Infraction {
+  id          String    @id @default(cuid())
+  caseId      Int
+  userId      String
+  moderatorId String
+  type        String
+  reason      String    @default("Aucune raison fournie")
+  duration    Int?
+  expiresAt   DateTime?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+// ─── TICKETS ──────────────────────────────────────────────
+model TicketPanel {
+  id                String  @id @default(cuid())
+  name              String
+  channelId         String
+  messageId         String?
+  categoryId        String?
+  supportRoles      String  @default("[]")
+  transcriptChannel String?
+  commandesForumId  String?   // ID salon Forum Discord pour posts commandes
+  maxPerUser        Int     @default(1)
+  autoCloseHours    Int?
+
+  // Embed du panel
+  embedColor  String @default("#7C5CBF")
+  embedTitle  String @default("🎫 Support")
+  embedDesc   String @default("Cliquez sur le bouton pour ouvrir un ticket.")
+  embedImage  String?
+  embedFooter String?
+
+  // Bouton
+  buttonLabel String @default("Ouvrir un ticket")
+  buttonEmoji String @default("🎫")
+  buttonColor String @default("green")
+
+  // Ticket
+  nameFormat  String @default("ticket-{number}")
+  openMessage String @default("Bonjour {user} ! L'équipe de support va vous répondre prochainement. 👋")
+  pingSupport Boolean @default(true)
+
+  // Formulaire (JSON FormField[])
+  formEnabled Boolean @default(false)
+  formFields  String  @default("[]")
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tickets Ticket[]
+}
+
+model Ticket {
+  id            String    @id @default(cuid())
+  panelId       String
+  channelId     String    @unique
+  creatorId     String
+  claimerId     String?
+  number        Int
+  status        String    @default("open")
+  priority      String    @default("normal")
+  formResponses String?
+  closedReason  String?
+  openedAt      DateTime  @default(now())
+  closedAt      DateTime?
+  claimedAt     DateTime?
+  lastActivity  DateTime  @default(now())
+  autoCloseWarned Boolean @default(false) // warning 1h avant auto-close envoyé
+  forumThreadId String?   // ID du post forum commande (pour update tags)
+  statutPanelMessageId String? // ID du message panel statut cliquable (pour édition/reconnaissance)
+  notes         String    @default("[]") // notes internes JSON [{at, by, text}] — jamais visibles du client
+  demandeId     String?   // demande / devis relié(e)
+
+  panel    TicketPanel   @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  messages TicketMessage[]
+
+  @@unique([panelId, number])
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String
+  authorTag String
+  content   String
+  isStaff   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ─── REACTION ROLES ───────────────────────────────────────
+model ReactionRole {
+  id        String @id @default(cuid())
+  channelId String
+  messageId String
+  emoji     String
+  roleId    String
+  type      String @default("toggle")
+
+  @@unique([messageId, emoji])
+}
+
+// ─── GIVEAWAYS ────────────────────────────────────────────
+model Giveaway {
+  id           String    @id @default(cuid())
+  channelId    String
+  messageId    String?   @unique
+  hostId       String
+  prize        String
+  description  String?
+  winnersCount Int       @default(1)
+  participants String    @default("[]")
+  winners      String    @default("[]")
+  endsAt       DateTime
+  endedAt      DateTime?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+}
+
+// ─── SONDAGES ─────────────────────────────────────────────
+model Poll {
+  id        String    @id @default(cuid())
+  channelId String
+  messageId String?   @unique
+  authorId  String
+  question  String
+  options   String
+  votes     String    @default("{}")
+  endsAt    DateTime?
+  ended     Boolean   @default(false)
+  createdAt DateTime  @default(now())
+}
+
+// ─── RAPPELS ──────────────────────────────────────────────
+model Reminder {
+  id        String   @id @default(cuid())
+  userId    String
+  channelId String
+  message   String
+  remindAt  DateTime
+  sent      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// ─── COMMANDES CUSTOM ─────────────────────────────────────
+model CustomCommand {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  response        String
+  embedEnabled    Boolean  @default(false)
+  embedTitle      String?
+  embedColor      String?
+  cooldown        Int      @default(0)
+  deleteInvoke    Boolean  @default(false)
+  usageCount      Int      @default(0)
+  isActive        Boolean  @default(true)
+  allowedChannels String   @default("[]") // JSON string[]
+  allowedRoles    String   @default("[]") // JSON string[]
+  createdAt       DateTime @default(now())
+}
+
+// ─── AFK ──────────────────────────────────────────────────
+model Afk {
+  id     String   @id @default(cuid())
+  userId String   @unique
+  reason String   @default("AFK")
+  since  DateTime @default(now())
+}
+
+// ─── STICKY MESSAGES ──────────────────────────────────────
+model StickyMessage {
+  id        String  @id @default(cuid())
+  channelId String  @unique
+  content   String
+  lastMsgId String?
+  isActive  Boolean @default(true)
+}
+
+// ─── STARBOARD ────────────────────────────────────────────
+model StarboardEntry {
+  id         String   @id @default(cuid())
+  messageId  String   @unique
+  channelId  String
+  authorId   String
+  starCount  Int      @default(0)
+  boardMsgId String?
+  createdAt  DateTime @default(now())
+}
+
+// ─── SUGGESTIONS ──────────────────────────────────────────
+model Suggestion {
+  id         String   @id @default(cuid())
+  number     Int
+  authorId   String
+  content    String
+  messageId  String?
+  status     String   @default("pending")
+  reviewNote String?
+  upvotes    Int      @default(0)
+  downvotes  Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+// ─── PROMOTIONS ───────────────────────────────────────────
+model Promotion {
+  id          String   @id @default(cuid())
+  userId      String
+  grantedBy   String
+  fromGrade   String?
+  toGrade     String
+  reason      String?
+  messageId   String?
+  channelId   String?
+  createdAt   DateTime @default(now())
+}
+
+// ─── PRISE DE SERVICE ─────────────────────────────────────
+// ─── SONDAGES (boutons natifs) ────────────────────────────
+model Sondage {
+  id        String    @id @default(cuid())
+  channelId String
+  messageId String?   @unique
+  authorId  String
+  question  String
+  options   String    // JSON string[]
+  votes     String    @default("{}") // JSON { optionIndex: userId[] }
+  endsAt    DateTime?
+  ended     Boolean   @default(false)
+  anonymous Boolean   @default(false)
+  createdAt DateTime  @default(now())
+}
+
+// ─── AVIS CLIENT (notation après prestation) ────────────────────────────────
+model Avis {
+  id         String   @id @default(cuid())
+  ticketId   String   @unique
+  userId     String
+  source     String   @default("discord")   // discord | site
+  auteurNom  String?                        // nom affiché publiquement (avis venant du site)
+  note       Int      // 1 à 5
+  commentaire String?
+  featured   Boolean  @default(false) // mis en avant sur le site
+  hidden     Boolean  @default(false) // masqué du site public (jamais supprimé)
+  status     String   @default("approved") // pending | approved | rejected (les nouveaux avis arrivent en "pending")
+  moderatedBy String?
+  moderatedAt DateTime?
+  demandeRef  String?                       // référence de projet indiquée par l'auteur (ex : D-0001)
+  verified    Boolean  @default(false)      // true UNIQUEMENT si la référence correspond à une demande de cet utilisateur
+  createdAt  DateTime @default(now())
+}
+
+// ─── RÉALISATIONS (portfolio publié sur le site) ──────────────────────────────
+// Uniquement des réalisations RÉELLES saisies par le staff (aucune donnée de démo).
+model Realisation {
+  id          String   @id @default(cuid())
+  titre       String
+  description String?
+  marque      String?   // marque / client présenté (affichage public, saisi par le staff)
+  type        String   @default("autre") // produit | marque | promo | concept | social | autre
+  format      String?   // vertical | horizontal | carre
+  duree       String?   // ex : "15 s"
+  videoUrl    String?   // lien https (YouTube, Vimeo ou fichier mp4/webm)
+  imageUrl    String?   // miniature / visuel (lien https)
+  featured    Boolean   @default(false)
+  published   Boolean   @default(true)  // public / privé
+  origine     String    @default("demo") // demo (démonstration interne) | client (projet réellement réalisé pour un client)
+  ordre       Int       @default(0)
+  authorId    String?
+  source      String    @default("discord") // discord | site | dashboard — d'où vient la réalisation
+  discordChannelId String?                  // message miroir dans le salon réalisations (modifié/supprimé en synchro)
+  discordMessageId String?
+  // ── Ajouts additifs (réalisations typées) : tous facultatifs ou avec valeur par défaut, donc réversibles (voir rapport) ──
+  categorie   String?                       // montage : catégorie de montage
+  clientNom   String?                       // client facultatif (affichage public uniquement si renseigné)
+  previewUrl  String?                       // montage : lien de prévisualisation facultatif
+  gallery     String    @default("[]")      // JSON string[] : images supplémentaires (https)
+  realiseAt   DateTime?                     // date de réalisation
+  inviteUrl   String?                       // discord : lien d'invitation
+  features    String    @default("[]")      // discord : JSON string[] des fonctionnalités réalisées
+  extra       String?                       // discord : informations complémentaires
+  createdAt   DateTime  @default(now())
+}
+
+// ─── ANNONCES (publiées sur Discord ET sur le site) ───────────────────────────
+model Annonce {
+  id        String   @id @default(cuid())
+  titre     String
+  contenu   String
+  categorie String   @default("annonce") // annonce | nouveaute | offre | info
+  imageUrl  String?
+  lien      String?
+  pinned    Boolean  @default(false)
+  authorId  String?
+  messageId String?
+  createdAt DateTime @default(now())
+
+  // ── Actualités synchronisées avec un site (AJOUTS UNIQUEMENT — voir RAPPORT-CORRIGE_10.md) ──
+  // Les lignes existantes valent automatiquement origine="classique", statut="publie" : rien ne change pour elles.
+  origine     String    @default("classique") // clé de SiteSource : "classique" | "ai"
+  statut      String    @default("publie")    // brouillon | publie | depublie | archive
+  idExterne   String?                         // identifiant côté site d'origine (NULL pour les annonces Discord / historiques)
+  version     Int       @default(1)           // +1 à chaque modification de contenu ou de statut
+  contentHash String?                         // SHA-256 du contenu diffusable
+  publieLe    DateTime?
+  modifieLe   DateTime?
+  depublieLe  DateTime?
+  archiveLe   DateTime?
+  lienSource  String?                         // URL de l'actualité sur le site d'origine
+  diffusions  Diffusion[]
+
+  @@unique([origine, idExterne])              // plusieurs NULL autorisés (PostgreSQL) : les annonces historiques ne sont pas concernées
+  @@index([origine, statut, createdAt])
+}
+
+// ─── SITES CONNECTÉS (classique / AI) : actualités, clés d'API, salons Discord — strictement séparés par « key » ───
+model SiteSource {
+  key         String   @id                    // "classique" | "ai"
+  nom         String
+  actif       Boolean  @default(true)         // false : toutes les clés de ce site sont refusées
+  syncEnabled Boolean  @default(false)        // synchronisation Discord de CE site (désactivée par défaut)
+  imageHosts  String   @default("[]")         // JSON : domaines autorisés pour imageUrl ([] = tout domaine https)
+  createdAt   DateTime @default(now())
+  discord     SiteDiscordConfig?
+  keys        SiteApiKey[]
+}
+
+model SiteDiscordConfig {
+  sourceKey        String     @id
+  source           SiteSource @relation(fields: [sourceKey], references: [key])
+  guildId          String?
+  newsChannelId    String?
+  mentionRoleId    String?                     // jamais @everyone / @here
+  embedColor       Int?
+  footerText       String?
+  unpublishMode    String     @default("delete") // delete | mark
+  archiveMode      String     @default("keep")   // keep | delete
+  updatedAt        DateTime   @updatedAt
+}
+
+model SiteApiKey {
+  id         String     @id @default(cuid())
+  sourceKey  String
+  source     SiteSource @relation(fields: [sourceKey], references: [key])
+  label      String
+  prefix     String     @unique              // identifie la clé sans la révéler
+  keyHash    String                          // SHA-256 du secret ; la clé complète n'est JAMAIS stockée
+  scopes     String                          // JSON : ["news:read","news:write",…]
+  createdAt  DateTime   @default(now())
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  @@index([sourceKey, revokedAt])
+}
+
+// Un message Discord pour une actualité dans un salon. state = ce qui est RÉELLEMENT appliqué sur Discord.
+model Diffusion {
+  id             String   @id @default(cuid())
+  annonceId      String
+  annonce        Annonce  @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  sourceKey      String
+  guildId        String?
+  channelId      String
+  messageId      String?
+  state          String   @default("pending")  // pending | sent | retracted | archived
+  targetVersion  Int      @default(1)          // version de l'annonce à refléter (posée par l'API)
+  appliedVersion Int      @default(0)          // version effectivement reflétée (posée par le worker)
+  appliedHash    String?
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  lockedAt       DateTime?                     // réservation par le worker (reprise après 10 min)
+  lastError      String?
+  lastErrorCode  String?
+  permanent      Boolean  @default(false)      // erreur non réessayable avant correction (permission, salon…)
+  sentAt         DateTime?
+  updatedAt      DateTime @updatedAt
+  @@unique([annonceId, channelId])
+  @@index([nextAttemptAt, permanent])
+  @@index([sourceKey])
+}
+
+model ApiIdempotency {
+  id          String   @id @default(cuid())
+  sourceKey   String
+  key         String
+  requestHash String
+  status      Int
+  response    String
+  createdAt   DateTime @default(now())
+  @@unique([sourceKey, key])
+  @@index([createdAt])
+}
+
+// ─── PRISE DE SERVICE (pointeuse staff) ───────────────────────────────────────
+model PriseDeService {
+  id        String    @id @default(cuid())
+  userId    String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  duration  Int?      // en secondes, calculé à la fin
+  note      String?
+  channelId String?
+  messageId String?
+
+  @@index([userId, startedAt])
+}
+
+// ─── ABSENCES STAFF ────────────────────────────────────────────────────────
+model Absence {
+  id             String    @id @default(cuid())
+  userId         String
+  motif          String
+  dateDebut      DateTime  @default(now())
+  dateRetourPrevue DateTime
+  dateRetourReel DateTime?
+  terminee       Boolean   @default(false)
+  channelId      String?
+  messageId      String?
+  threadId       String?   // post de forum miroir (étiquettes = statut + durée) — voir studio/absences.ts
+  createdAt      DateTime  @default(now())
+  statut         String    @default("prise_en_compte") // en_attente | acceptee | refusee | prise_en_compte (anciennes absences = prise_en_compte)
+  commentaire    String?
+  disponibilite  String?
+  noteAdmin      String?
+  traitePar      String?
+  traiteAt       DateTime?
+
+  @@index([userId])
+  @@index([terminee, dateRetourPrevue])
+}
+
+
+// ─── DEMANDES CLIENTS (tickets, formulaire du site, saisie manuelle) ──────────
+model Demande {
+  id          String   @id @default(cuid())
+  ref         String   @unique            // référence lisible : D-0001
+  source      String   @default("ticket") // ticket | site | manuel
+  statut      String   @default("nouvelle") // nouvelle | en_cours | traitee | refusee
+  archived    Boolean  @default(false)
+  discordId   String?
+  demandeur   String?                      // pseudo / nom communiqué
+  marque      String?
+  typePub     String?
+  description String?
+  format      String?
+  duree       String?
+  budget      String?                      // communiqué volontairement par le client
+  contact     String?
+  references  String?
+  ticketId    String?
+  projetId    String?
+  type        String   @default("commande") // commande | devis
+  prestationId  String?
+  prestationNom String?                      // copie du nom au moment de la demande
+  donnees     String   @default("{}")        // JSON : toutes les réponses du formulaire détaillé
+  ticketChannelId String?
+  siteUserId     String?                     // compte du site (Google / Discord / e-mail) qui a déposé la demande
+  notifiedAt     DateTime?                   // date de la notification Discord réussie (null = à (re)tenter)
+  notifyAttempts Int      @default(0)        // tentatives de notification Discord (plafonnées)
+  devisStatut String?                        // nouvelle | a_etudier | infos_necessaires | en_preparation | envoye | accepte | refuse
+  devisConfirmePar String?                   // qui a confirmé « accepté » (jamais automatique)
+  devisConfirmeAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── PROJETS (suivi interne — aucune notion de paiement/acceptation automatique) ─
+model Projet {
+  id          String    @id @default(cuid())
+  ref         String    @unique            // P-0001
+  titre       String
+  statut      String    @default("nouvelle_demande") // clé parmi les statuts configurables
+  archived    Boolean   @default(false)
+  clientNom   String?
+  clientDiscordId String?
+  marque      String?
+  typePub     String?
+  description String?
+  format      String?
+  duree       String?
+  notes       String    @default("[]")     // JSON [{at, by, text}] — notes internes
+  datePrevue  DateTime?
+  demandeId   String?
+  serviceKey  String?                         // service concerné (catalogue)
+  prestationId String?
+  formuleKey  String?
+  dateDebut   DateTime?
+  dateLivraisonReelle DateTime?
+  details     String    @default("{}")        // JSON : champs propres au service (durée/résolution/format, livrables, configuration…)
+  historique  String    @default("[]")        // JSON [{at, by, champ, avant, apres}] — modifications
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ─── JOURNAL D'AUDIT (jamais de token/mot de passe/secret) ────────────────────
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  objetType String   // demande | projet | ticket | avis | realisation | annonce | config | erreur
+  objetId   String?
+  auteur    String?  // "dashboard", id Discord, "systeme"…
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([objetType, objetId])
+  @@index([createdAt])
+}
+
+// ─── RÉGLAGES STUDIO (une seule ligne "main", JSON validé côté serveur) ───────
+model StudioSetting {
+  id        String   @id @default("main")
+  data      String   @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
+
+// ─── CATALOGUE : catégories de services et prestations (100 % éditables) ──────
+model ServiceCategorie {
+  id             String   @id @default(cuid())
+  nom            String
+  description    String?
+  nomEn          String?                      // traduction anglaise (facultative : absente → repli sur le français)
+  descriptionEn  String?
+  archived       Boolean  @default(false)     // archivage réversible (jamais de suppression)
+  ordre          Int      @default(0)
+  actif          Boolean  @default(true)
+  visibleDiscord Boolean  @default(true)
+  visibleSite    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  prestations    Prestation[]
+}
+
+model Prestation {
+  id             String   @id @default(cuid())
+  nom            String
+  description    String
+  categorieId    String?
+  imageUrl       String?
+  prixMode       String   @default("devis")  // aucun | fixe | a_partir | fourchette | devis
+  prixMin        Float?                       // facultatif — jamais rempli automatiquement
+  prixMax        Float?
+  devise         String   @default("EUR")
+  formatDuree    String?
+  options        String   @default("[]")      // JSON [{id?, nom, nomEn?, description?, descriptionEn?, prix?, mode?, actif?, ordre?, conditions?, conditionsEn?}]
+  conditions     String?
+  delai          String?                      // délai INDICATIF facultatif
+  nomEn          String?                      // traductions anglaises facultatives (repli sur le français)
+  descriptionEn  String?
+  conditionsEn   String?
+  delaiEn        String?
+  formatDureeEn  String?
+  actif          Boolean  @default(true)
+  archived       Boolean  @default(false)
+  ordre          Int      @default(0)
+  visibleDiscord Boolean  @default(true)
+  visibleSite    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  categorie ServiceCategorie? @relation(fields: [categorieId], references: [id], onDelete: SetNull)
+  @@index([actif, archived, ordre])
+}
+
+// ─── PANELS DISCORD PUBLIÉS (évite les doublons ; survit aux redémarrages) ────
+model StudioPanel {
+  key       String   @id          // central | services | prestations | tickets | avis | absences
+  channelId String
+  messageId String
+  updatedAt DateTime @updatedAt
+}
+
+
+// ─── VÉRIFICATION E-MAIL DU SITE (code à 6 chiffres) ─────────────────────────
+// Le code n'est JAMAIS stocké en clair (HMAC) et n'est jamais renvoyé au navigateur.
+model SiteVerification {
+  id        String   @id @default(cuid())
+  purpose   String   @default("contact")   // contact (demande de prestation) | login (connexion par e-mail) — jamais interchangeables
+  email     String
+  codeHash  String
+  payload   String   @default("{}")   // JSON : demande complète, enregistrée seulement après validation du code
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, purpose, createdAt])
+  @@index([expiresAt])
+}
+
+
+// ─── COMPTES DU SITE (clients : Google, Discord ou e-mail) ──────────────────────
+// Les jetons de session ne sont jamais stockés en clair (empreinte SHA-256 seulement).
+model SiteUser {
+  id            String        @id @default(cuid())
+  email         String?       @unique
+  emailVerified Boolean       @default(false)
+  name          String
+  avatarUrl     String?
+  googleId      String?       @unique
+  discordId     String?       @unique
+  createdAt     DateTime      @default(now())
+  lastLoginAt   DateTime      @default(now())
+  sessions      SiteSession[]
+}
+
+model SiteSession {
+  id        String   @id            // = SHA-256 du jeton
+  userId    String
+  user      SiteUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// Ticket à usage unique (60 s) : le navigateur l'échange contre un jeton de session après le retour OAuth.
+model SiteAuthTicket {
+  id        String   @id            // = SHA-256 du ticket
+  userId    String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// ─── PHASE 5 : catégories de tickets dynamiques ───────────────────────────────
+model TicketCategorie {
+  id            String   @id @default(cuid())
+  key           String   @unique              // identifiant stable (pub, montage… ou clé d'un service créé dans l'administration)
+  labelFr       String
+  labelEn       String?
+  emoji         String   @default("🎫")
+  descriptionFr String   @default("")
+  descriptionEn String?
+  actif         Boolean  @default(true)
+  archived      Boolean  @default(false)
+  systeme       Boolean  @default(false)      // créée par le bot (catégories d'origine)
+  ordre         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ─── PHASE 5 : sécurité de l'administration ───────────────────────────────────
+model AdminSession {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique                // SHA-256 du jeton (le jeton lui-même n'est jamais stocké)
+  user       String
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  ipHash     String?
+  twoFactor  Boolean   @default(false)        // la session a franchi la 2FA
+  @@index([user, revokedAt])
+}
+
+model AdminLoginAttempt {
+  key       String   @id                      // « ip:… » ou « user:… » (hachés)
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+}
+
+model AdminTwoFactor {
+  user           String    @id
+  secretEnc      String                       // secret TOTP chiffré (AES-256-GCM)
+  enabled        Boolean   @default(false)
+  recoveryHashes String    @default("[]")     // JSON de hachages SHA-256 des codes de récupération non utilisés
+  lastStep       Int?                         // dernier pas TOTP accepté (un code ne peut servir qu'une fois)
+  createdAt      DateTime  @default(now())
+  confirmedAt    DateTime?
+}
+
+model AdminChallenge {
+  id        String   @id @default(cuid())     // étape « mot de passe validé, code 2FA attendu »
+  user      String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// ─── SERVEURS DISCORD CRÉÉS POUR LES CLIENTS (suivi d'administration) ───────────────────────────────────────
+model DiscordServer {
+  id             String    @id @default(cuid())
+  ref            String    @unique                 // S-0001
+  nom            String
+  description    String?
+  logoUrl        String?
+  inviteUrl      String?
+  channelLinks   String    @default("[]")          // JSON [{label, url}] — salons importants
+  clientNom      String?
+  clientDiscordId String?
+  demandeId      String?                           // demande liée
+  projetId       String?                           // projet lié
+  buildStatus    String    @default("a_creer")     // a_creer | en_creation | cree
+  deliveryStatus String    @default("non_livre")   // non_livre | en_livraison | livre
+  progress       Int       @default(0)             // 0-100
+  prestations    String    @default("[]")          // JSON string[] : prestations réalisées
+  notes          String    @default("[]")          // JSON [{at, by, text}] — internes
+  historique     String    @default("[]")          // JSON [{at, by, champ, avant, apres}]
+  archived       Boolean   @default(false)
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([archived, buildStatus, deliveryStatus])
+}
+
+// ─── ADVISION STUDIO AI (Orion) — quotas persistants ──────────────────────────
+// Additif uniquement : aucune table existante n'est modifiée. Retour arrière = supprimer ces 3 tables.
+// Pas de clé étrangère vers SiteUser : supprimer puis recréer un compte ne remet PAS le quota du jour à zéro.
+// Les lignes de plus de 8 jours sont purgées automatiquement (src/orion/service.ts).
+model AiUsageDaily {
+  userId    String                       // = SiteUser.id (compte commun aux deux sites)
+  day       String                       // « AAAA-MM-JJ » (UTC)
+  requests  Int      @default(0)
+  tokens    Int      @default(0)         // entrée estimée + sortie (réservation corrigée par la consommation réelle)
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, day])
+  @@index([day])
+}
+
+// Compteur GLOBAL du jour : les limites gratuites de Groq sont comptées par organisation, pas par utilisateur.
+model AiUsageGlobalDaily {
+  day       String   @id                 // « AAAA-MM-JJ » (UTC)
+  requests  Int      @default(0)
+  tokens    Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+// Recherche Web (Tavily) : clés « m:AAAA-MM » (quota mensuel du fournisseur) et « u:<userId>:AAAA-MM-JJ » (quota par utilisateur).
+model AiSearchUsage {
+  key       String   @id
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+// ── AdVision Studio AI : historique synchronisé et mémoire utilisateur (ajout seul) ──
+model AiConversation {
+  userId        String
+  id            String
+  title         String
+  payload       String
+  clientUpdated DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@id([userId, id])
+  @@index([userId, clientUpdated])
+}
+
+model AiMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AiUserPref {
+  userId        String   @id
+  memoryEnabled Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+}
